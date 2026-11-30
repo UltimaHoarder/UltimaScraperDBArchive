@@ -34,6 +34,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INET, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
 from ultima_scraper_db_archive.crypto import EncryptedText
 
 metadata_obj = MetaData()
@@ -2057,7 +2058,11 @@ def __getattr__(name: str) -> Any:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     with _merged_metadata_lock:
         if name not in globals():
-            from ultima_scraper_db_archive import execution_models, plugin_models, favourites_models  # noqa: F401
+            from ultima_scraper_db_archive import (  # noqa: F401
+                execution_models,
+                favourites_models,
+                plugin_models,
+            )
             globals()[name] = create_merged_metadata(Base)
         return globals()[name]
 
