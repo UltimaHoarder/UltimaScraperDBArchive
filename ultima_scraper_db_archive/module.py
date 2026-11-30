@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -53,7 +53,7 @@ class ArchiveAPI:
         return self.database.session()
 
     @asynccontextmanager
-    async def schema_transaction(self, schema: str) -> AsyncIterator[AsyncSession]:
+    async def schema_transaction(self, schema: str) -> AsyncGenerator[AsyncSession]:
         """Run a transaction with a validated archive schema on the search path."""
 
         normalized = schema.lower()

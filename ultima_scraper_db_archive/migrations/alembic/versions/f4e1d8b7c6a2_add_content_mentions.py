@@ -43,7 +43,7 @@ def upgrade() -> None:
                 sa.PrimaryKeyConstraint("id"),
                 schema=schema,
             )
-        existing_indexes = {
+        existing_indexes: set[str | None] = {
             index["name"] for index in inspector.get_indexes("content_mentions", schema=schema)
         } if table_exists else set()
         for column in ("post_id", "message_id", "mass_message_id", "story_id", "mentioned_user_id", "normalized"):

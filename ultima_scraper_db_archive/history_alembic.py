@@ -1,3 +1,5 @@
+from alembic.runtime.environment import NameFilterParentNames
+
 """Keep runtime job-history partition leaves out of Alembic autogeneration."""
 
 HISTORY_PARENTS = (
@@ -29,7 +31,9 @@ def is_transient_concurrent_index(name: str | None) -> bool:
     return name.endswith("_ccnew") or name.endswith("_ccold")
 
 
-def include_name(name: str | None, type_: str, parent_names) -> bool:
+def include_name(
+    name: str | None, type_: str, parent_names: NameFilterParentNames
+) -> bool:
     """Skip runtime leaves by name, before Alembic reflects them.
 
     Job deletion and history retirement drop leaves at any time. include_object

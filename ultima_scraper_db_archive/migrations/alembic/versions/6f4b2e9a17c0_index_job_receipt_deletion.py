@@ -16,7 +16,7 @@ branch_labels = None
 depends_on = None
 
 
-def _index(name, columns):
+def _index(name: str, columns: str) -> None:
     valid = op.get_bind().scalar(sa.text(
         "SELECT indisvalid FROM pg_index WHERE indexrelid=to_regclass(:name)"
     ), {"name": "management." + name})

@@ -7,6 +7,7 @@ Unexpected definitions or dependencies abort the transaction before activation.
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.engine import Connection, RowMapping
 
 revision = "de82a96c410f"
 down_revision = "c79e2b4a185d"
@@ -93,7 +94,7 @@ WHERE n.nspname = :schema AND c.relname = :name
 """)
 
 
-def _read_index(connection, schema, name):
+def _read_index(connection: Connection, schema: str, name: str) -> RowMapping | None:
     return (
         connection.execute(_INDEX_INFO, {"schema": schema, "name": name})
         .mappings()
@@ -101,7 +102,7 @@ def _read_index(connection, schema, name):
     )
 
 
-def _qualified(connection, schema, name):
+def _qualified(connection: Connection, schema: str, name: str) -> str:
     quote = connection.dialect.identifier_preparer.quote_identifier
     return f"{quote(schema)}.{quote(name)}"
 
@@ -117,7 +118,9 @@ def candidate_pairs():
         yield "management", table, column, keep, f"ix_management_{table}_{column}"
 
 
-def _retained_index(connection, schema, table, column, keep):
+def _retained_index(
+    connection: Connection, schema: str, table: str, column: str, keep: str
+) -> RowMapping:
     info = _read_index(connection, schema, keep)
     if (
         info is None

@@ -29,10 +29,16 @@ import socket
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlparse
 
 from sqlalchemy import Engine, event, exc, text
-from sqlalchemy.pool import NullPool, QueuePool
+from sqlalchemy.pool import (
+    ConnectionPoolEntry,
+    NullPool,
+    PoolProxiedConnection,
+    QueuePool,
+)
 from sqlmodel import Session, create_engine
 from ultima_scraper_core import (
     archive_database_url,
@@ -51,22 +57,25 @@ from ultima_scraper_db_archive.databases.ultima_archive.schemas.templates.postgr
     BackendInventoryModel,
     CentralJobModel,
     CentralTaskModel,
-    MPSCandidateRangeModel,
-    MPSPlanModel,
-    MPSTaskDefinitionModel,
-    MPSRetryTaskModel,
     DatabaseWriteReceiptModel,
-    TaskMediaPlanModel,
-    TaskMediaSelectionModel,
-    TaskMediaEvidenceModel,
     JobDownloadBudgetModel,
     JobMediaAccessModel,
     JobMediaAttributionModel,
     JobMediaRecordModel,
+    MPSCandidateRangeModel,
+    MPSPlanModel,
+    MPSRetryTaskModel,
+    MPSTaskDefinitionModel,
     ProxyGeolocationModel,
     SearchLoadoutModel,
     SettingsModel,
+    TaskMediaEvidenceModel,
+    TaskMediaPlanModel,
+    TaskMediaSelectionModel,
 )
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine.interfaces import DBAPIConnection
 
 __all__ = [
     "BackendInventoryModel",
@@ -141,7 +150,7 @@ def is_setup_complete() -> bool:
     backend_id = runtime_env_value("BACKEND_ID") or socket.gethostname()
     try:
         with Session(get_global_engine()) as session:
-            found = session.execute(
+            found = session.connection().execute(
                 _SETUP_COMPLETE_SQL, {"backend": backend_id}
             ).scalar()
     except Exception:
@@ -415,7 +424,7 @@ def set_postgres_url(url: str) -> None:
     if is_pgbouncer:
         _logger.info("[GlobalDB] PgBouncer mode detected for the archive database URL")
 
-    engine_kwargs: dict[str, object] = {
+    engine_kwargs: dict[str, Any] = {
         "poolclass": QueuePool,
         "pool_pre_ping": True,
         "pool_size": max(1, _global_pool_int("ULTIMA_GLOBAL_DB_POOL_SIZE", 3)),
@@ -450,11 +459,17 @@ def set_postgres_url(url: str) -> None:
     # Inherited sockets must never be checked out by a forked child. The
     # parent retains its own descriptor and the child reconnects lazily.
     @event.listens_for(engine, "connect")
-    def record_process(connection, record):
+    def record_process(
+        connection: DBAPIConnection, record: ConnectionPoolEntry
+    ) -> None:
         record.info["pid"] = os.getpid()
 
     @event.listens_for(engine, "checkout")
-    def check_process(connection, record, proxy):
+    def check_process(
+        connection: DBAPIConnection,
+        record: ConnectionPoolEntry,
+        proxy: PoolProxiedConnection,
+    ) -> None:
         if record.info.get("pid") != os.getpid():
             record.dbapi_connection = proxy.dbapi_connection = None
             raise exc.DisconnectionError("Management connection belongs to another process")

@@ -1,6 +1,9 @@
 """Index execution outbox events by global sequence for event replay."""
+from collections.abc import Sequence
+
 from alembic import op
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
 revision = "f3c81d2a6e57"
 down_revision = "e9a62c7138bf"
@@ -10,12 +13,12 @@ depends_on = None
 PARENT_INDEX = "idx_execution_outbox_sequence"
 
 
-def _leaves(bind):
+def _leaves(bind: Connection) -> Sequence[str]:
     return bind.execute(text("""SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid=i.inhrelid
         WHERE i.inhparent='management.execution_outbox'::regclass ORDER BY c.relname""")).scalars().all()
 
 
-def _attached(bind, leaf_index):
+def _attached(bind: Connection, leaf_index: str) -> bool:
     return bool(bind.scalar(text("""SELECT EXISTS(SELECT 1 FROM pg_inherits
         WHERE inhparent=to_regclass(:parent) AND inhrelid=to_regclass(:leaf))"""),
         {"parent": f"management.{PARENT_INDEX}", "leaf": f"management.{leaf_index}"}))

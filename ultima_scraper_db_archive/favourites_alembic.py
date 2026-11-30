@@ -9,8 +9,10 @@ dependency are read from the catalog instead, without calling nextval.
 """
 
 import re
+from typing import Any
 
-from sqlalchemy import text
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import Column, FetchedValue, Table, text
 
 # (schema, table, column) -> the sequence its default must draw from.
 OWNED_SEQUENCE_DEFAULTS = {
@@ -33,17 +35,26 @@ _FAVOURITES_NEXTVAL = _NEXTVAL[("management", "favourites", "id")]
 
 
 def compare_owned_sequence_default(
-    context, inspected_column, metadata_column, inspected_default,
-    metadata_default, rendered_metadata_default,
+    context: MigrationContext,
+    inspected_column: Column[Any],
+    metadata_column: Column[Any],
+    inspected_default: str | None,
+    metadata_default: FetchedValue | None,
+    rendered_metadata_default: str | None,
 ) -> bool | None:
     """True when the default differs; None leaves other columns to Alembic."""
     table = metadata_column.table
+    assert isinstance(table, Table)
+    if table.schema is None:
+        return None  # every owned sequence default is schema-qualified
     key = (table.schema, table.name, metadata_column.name)
     sequence = OWNED_SEQUENCE_DEFAULTS.get(key)
     if sequence is None:
         return None
     schema, table_name, column = key
-    actual = context.connection.execute(
+    connection = context.connection
+    assert connection is not None
+    actual = connection.execute(
         text("""
         SELECT pg_get_expr(d.adbin,d.adrelid) AS expression,
                EXISTS (SELECT 1 FROM pg_depend p

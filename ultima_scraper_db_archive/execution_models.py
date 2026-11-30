@@ -132,7 +132,8 @@ class ExecutionWorkModel(ManagementTemplate):
     )
     created_at: Mapped[datetime] = mapped_column(TIMESTAMPTZ, server_default=func.now())
 
-    payload_record: Mapped["ExecutionWorkPayloadModel"] = relationship(
+    # None until the first payload is set on a new work row.
+    payload_record: Mapped["ExecutionWorkPayloadModel | None"] = relationship(
         # Load only after the ownership rows have been locked. Joining the
         # payload into SELECT FOR UPDATE could lock it before its queue row,
         # reversing the lifecycle transaction's work -> payload lock order.
@@ -144,7 +145,10 @@ class ExecutionWorkModel(ManagementTemplate):
 
     @hybrid_property
     def payload_json(self) -> str:
-        return self.payload_record.payload_json
+        record = self.payload_record
+        if record is None:
+            raise AttributeError("work row has no payload record")
+        return record.payload_json
 
     @payload_json.inplace.setter
     def _set_payload_json(self, value: str) -> None:

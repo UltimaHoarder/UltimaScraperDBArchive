@@ -41,7 +41,7 @@ def upgrade():
         id BIGINT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL, created_at_source VARCHAR(32) NOT NULL,
         PRIMARY KEY (site,entity_type,entity_id)
     )""")
-    branches = []
+    branches: list[str] = []
     for site in SITES:
         branches.append(f"""SELECT f.site,f.entity_type,f.entity_id,f.id::text AS previous_id,
             f.created_at AS previous_created_at,f.created_at_source AS previous_created_at_source,

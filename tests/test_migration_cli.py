@@ -11,8 +11,8 @@ from ultima_scraper_db_archive.migration_cli import (
     _read_url_file,
     _sync_url,
     _validate_expected_head,
-    _validate_role,
     _validate_revisions,
+    _validate_role,
 )
 
 

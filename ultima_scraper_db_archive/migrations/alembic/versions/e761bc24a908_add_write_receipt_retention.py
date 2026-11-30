@@ -8,7 +8,7 @@ branch_labels = None
 depends_on = None
 
 
-def _index(name, definition):
+def _index(name: str, definition: str) -> None:
     # Concurrent builds can leave an invalid index after interruption. Resume
     # must rebuild it rather than accepting IF NOT EXISTS as success.
     valid = op.get_bind().scalar(sa.text(

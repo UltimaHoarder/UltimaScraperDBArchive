@@ -5,8 +5,11 @@ Unpartitioned history is rewritten under exclusive locks. Requires a reviewed ma
 window and sufficient disk/WAL capacity. Does not discard historical rows.
 """
 
+from typing import Any
+
 from alembic import op
-from sqlalchemy import text
+from sqlalchemy import Table, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 revision = "c92ea6407b31"
@@ -15,12 +18,19 @@ branch_labels = None
 depends_on = None
 
 
-def _literal(value):
+def _literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
 
-def _preserve_partitioned_mutations(db):
+def _table(model: Any) -> Table:
+    """A declarative model's table (SQLModel types __table__ as FromClause)."""
+    table = model.__table__
+    assert isinstance(table, Table)
+    return table
+
+
+def _preserve_partitioned_mutations(db: Connection) -> bool:
     row = db.execute(
         text(
             "SELECT relkind::text, pg_get_partkeydef(oid) FROM pg_class "
@@ -58,15 +68,15 @@ def upgrade():
         )
     )
     history = [
-        ExecutionMutationModel.__table__,
-        ExecutionAttemptModel.__table__,
-        ExecutionOutboxModel.__table__,
-        CentralTaskModel.__table__,
+        _table(ExecutionMutationModel),
+        _table(ExecutionAttemptModel),
+        _table(ExecutionOutboxModel),
+        _table(CentralTaskModel),
     ]
     directories = [
-        ExecutionAttemptIdentityModel.__table__,
-        ExecutionOutboxIdentityModel.__table__,
-        JobTaskIdentityModel.__table__,
+        _table(ExecutionAttemptIdentityModel),
+        _table(ExecutionOutboxIdentityModel),
+        _table(JobTaskIdentityModel),
     ]
     for directory in directories:
         directory.create(db, checkfirst=True)

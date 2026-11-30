@@ -30,6 +30,7 @@ from typing import NamedTuple, Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.engine import RowMapping
 
 revision: str = "baa73c9d688e"
 down_revision: Union[str, Sequence[str], None] = "88dddeb4538e"
@@ -179,7 +180,7 @@ def _normalize(value: str | None) -> str:
     return re.sub(r"[\s()]", "", value)
 
 
-def _existing(schema: str, name: str):
+def _existing(schema: str, name: str) -> RowMapping | None:
     if op.get_context().as_sql:
         return None
     return (
@@ -190,7 +191,7 @@ def _existing(schema: str, name: str):
     )
 
 
-def _matches(existing, spec: IndexSpec) -> bool:
+def _matches(existing: RowMapping, spec: IndexSpec) -> bool:
     option = _DESC_NULLS_LAST if spec.descending_nulls_last else 0
     return (
         existing["table_name"] == spec.table

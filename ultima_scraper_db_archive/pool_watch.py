@@ -10,6 +10,7 @@ and the pool status, and checkin reports the total hold time.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import sys
@@ -42,7 +43,8 @@ def watch_threshold_seconds() -> float:
 
 def _caller() -> str:
     """The first project frame above the pool, as ``path:line function``."""
-    frame = sys._getframe(2)
+    here = inspect.currentframe()
+    frame = here.f_back.f_back if here and here.f_back else None
     for _ in range(_MAX_CALLER_FRAMES):
         if frame is None:
             break

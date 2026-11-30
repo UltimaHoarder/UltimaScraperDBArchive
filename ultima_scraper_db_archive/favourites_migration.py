@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection, make_url
@@ -20,7 +21,7 @@ from .favourites_models import SITES, TARGETS
 LOCK = "ultima:favourites:migration"
 
 
-def preflight(conn: Connection, url: str) -> dict:
+def preflight(conn: Connection, url: str) -> dict[str, Any]:
     if conn.execute(text("SELECT current_database()")).scalar() != "ultima_archive":
         raise ValueError("Favourites commands require exactly ultima_archive")
     base = make_url(url)
@@ -147,7 +148,7 @@ def copy_batch(conn: Connection, site: str, batch_size: int = 1000) -> bool:
     return True
 
 
-def validation(conn: Connection, site: str) -> dict:
+def validation(conn: Connection, site: str) -> dict[str, Any]:
     assert site in SITES
     audit_exists = conn.execute(text("SELECT to_regclass('management.favourites_identity_audit')")).scalar() is not None
     audit_join = """LEFT JOIN management.favourites_identity_audit a
@@ -184,8 +185,8 @@ def validation(conn: Connection, site: str) -> dict:
     return dict(row)
 
 
-def finish(conn: Connection, activate: bool = False) -> dict:
-    report = {}
+def finish(conn: Connection, activate: bool = False) -> dict[str, Any]:
+    report: dict[str, Any] = {}
     with conn.begin():
         # Freeze legacy writers only for final validation/cutover, never for
         # the archive scan or backfill. lock_timeout makes this retryable.
@@ -228,7 +229,7 @@ def activate_empty_sites(conn: Connection) -> list[str]:
     still needs the explicit prepare/backfill/activate run above. Returns the
     sites activated.
     """
-    activated = []
+    activated: list[str] = []
     with conn.begin():
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('ultima:favourites:cutover',0))"))
         for site in SITES:
@@ -300,24 +301,31 @@ def main() -> None:
             if not locked:
                 raise RuntimeError("Another favourites migration holds the lock")
             try:
-                if args.action == "prepare": prepare(conn)
+                if args.action == "prepare":
+                    prepare(conn)
                 elif args.action == "recovery-indexes":
-                    for site in SITES: ensure_index(conn, site)
+                    for site in SITES:
+                        ensure_index(conn, site)
                 elif args.action == "backfill":
                     for site in SITES:
                         while copy_batch(conn, site, args.batch_size):
                             checkpoint = conn.execute(text("SELECT last_user_id,copied,started_at FROM management.favourites_migration WHERE site=:site"), {"site": site}).mappings().one()
                             conn.rollback()
                             print(json.dumps({"site": site, "progress": "batch committed", **dict(checkpoint)}, default=str), flush=True)
-                elif args.action in ("validate", "activate"): details["validation"] = finish(conn, args.action == "activate")
-                elif args.action == "activate-empty": details["activated"] = activate_empty_sites(conn)
-                elif args.action == "rollback-projection": rollback_projection(conn)
+                elif args.action in ("validate", "activate"):
+                    details["validation"] = finish(conn, args.action == "activate")
+                elif args.action == "activate-empty":
+                    details["activated"] = activate_empty_sites(conn)
+                elif args.action == "rollback-projection":
+                    rollback_projection(conn)
                 elif args.action == "cleanup-indexes":
                     active = conn.execute(text("SELECT count(*) FROM management.favourites_migration WHERE active")).scalar()
                     conn.commit()
-                    if active != len(SITES): raise ValueError("Cleanup requires complete activation")
+                    if active != len(SITES):
+                        raise ValueError("Cleanup requires complete activation")
                     conn.execution_options(isolation_level="AUTOCOMMIT")
-                    for site in SITES: conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {site}.idx_users_favourites_backfill"))
+                    for site in SITES:
+                        conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {site}.idx_users_favourites_backfill"))
             finally:
                 conn.rollback()
                 conn.execute(text("SELECT pg_advisory_unlock(hashtextextended(:key,0))"), {"key": LOCK})
