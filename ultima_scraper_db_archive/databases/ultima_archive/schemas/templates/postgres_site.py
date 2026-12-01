@@ -1232,6 +1232,34 @@ class StatisticsModel(SiteTemplate):
     )
 
 
+class StatisticsSeriesModel(SiteTemplate):
+    """A saved chart result, so statistics pages can show it without a query.
+
+    ``series_key`` names the chart and its options (metric, interval, range,
+    user, ...); ``payload`` is the response the chart reads. One row per key,
+    replaced whenever the chart is rebuilt.
+    """
+
+    __tablename__ = "statistics_series"
+    __table_args__ = (
+        UniqueConstraint("series_key", name="uq_statistics_series_key"),
+        Index("idx_statistics_series_user_id", "user_id"),
+        Index("idx_statistics_series_bucket_date", "bucket_date"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    series_key: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    bucket_date: Mapped[date] = mapped_column(Date, nullable=False)
+    calculated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ,
+        server_default=func.now(),
+        nullable=False,
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
 class SettingsModel(ManagementTemplate):
     """Global settings stored in the management schema."""
 
