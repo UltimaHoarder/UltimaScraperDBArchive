@@ -157,7 +157,7 @@ class SubscriptionModel(SiteTemplate, table=True):
     paid_content: bool = Field(default=False)
     active: bool = Field(default=True)
     downloaded_at: datetime | None = Field(default=None)
-    expires_at: datetime = Field()
+    expires_at: datetime | None = Field()  # NULL in the schema: no known end
     renewed_at: datetime | None = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
 
