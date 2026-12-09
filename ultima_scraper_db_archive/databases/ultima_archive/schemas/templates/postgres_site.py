@@ -163,6 +163,10 @@ class UserModel(NativeIdMixin, SiteTemplate):
     watched: Mapped[bool] = mapped_column(Boolean, server_default="false")
     ignored: Mapped[bool] = mapped_column(Boolean, server_default="false")
     active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # The account jobs for this creator use first when a job names none: its
+    # site user id (``user_auths.user_id``), the ``auth_id`` jobs carry. No
+    # foreign key: a removed or inactive account is skipped, not an error.
+    preferred_auth_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     downloaded_at: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
     join_date: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
