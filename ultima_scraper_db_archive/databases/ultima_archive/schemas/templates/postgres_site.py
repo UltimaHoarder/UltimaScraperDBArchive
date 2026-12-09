@@ -2076,6 +2076,162 @@ class JobDownloadBudgetModel(ManagementTemplate):
     )
 
 
+class UploadAccountModel(ManagementTemplate):
+    """An account on a file host (Mega, Gofile) that uploads land on.
+
+    ``origin`` is ``manual`` for accounts the user supplied and ``auto`` for
+    ones created through a temporary mailbox, whose credentials are kept in
+    ``temp_mail_credentials`` so the mailbox stays reachable for resets.
+    ``quota_bytes`` and ``used_bytes`` are what the host last reported;
+    ``cap_bytes`` is an optional user limit below the host's quota.
+    """
+
+    __tablename__ = "upload_accounts"
+    __table_args__ = (
+        Index("idx_upload_accounts_provider_status", "provider", "status"),
+        {"schema": "management"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True)
+    password: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True)
+    token: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True)
+    remote_account_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    origin: Mapped[str] = mapped_column(String(16), nullable=False, server_default="manual")
+    temp_mail_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    temp_mail_credentials: Mapped[str | None] = mapped_column(EncryptedText(), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="active")
+    quota_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    used_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    cap_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    last_synced_at: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class UploadJobModel(ManagementTemplate):
+    """One performer's upload to a provider, split into parts across accounts."""
+
+    __tablename__ = "upload_jobs"
+    __table_args__ = (
+        Index("idx_upload_jobs_site_user", "site", "user_id"),
+        {"schema": "management"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    job_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    site: Mapped[str] = mapped_column(String(64), nullable=False)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    username: Mapped[str] = mapped_column(String(255), nullable=False)
+    filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    directory_format: Mapped[str] = mapped_column(Text, nullable=False)
+    encode: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    options: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="pending")
+    planned_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    uploaded_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now(), onupdate=utcnow
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
+
+
+class UploadPartModel(ManagementTemplate):
+    """Part N of an upload: the files that go to one account."""
+
+    __tablename__ = "upload_parts"
+    __table_args__ = (
+        UniqueConstraint("upload_job_id", "part_number", name="uq_upload_parts_job_part"),
+        {"schema": "management"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    upload_job_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("management.upload_jobs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    part_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    account_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("management.upload_accounts.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    backend_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    planned_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    uploaded_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    file_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    remote_root: Mapped[str | None] = mapped_column(Text, nullable=True)
+    share_link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Provider bookkeeping that lets a resumed part reuse what it created,
+    # e.g. Gofile folder ids by path.
+    remote_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="pending")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class UploadFileModel(ManagementTemplate):
+    """One media file of an upload and where it stands."""
+
+    __tablename__ = "upload_files"
+    __table_args__ = (
+        UniqueConstraint(
+            "upload_job_id", "site", "media_id", name="uq_upload_files_job_media"
+        ),
+        Index("idx_upload_files_part_status", "part_id", "status"),
+        {"schema": "management"},
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    upload_job_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("management.upload_jobs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    part_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("management.upload_parts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    site: Mapped[str] = mapped_column(String(64), nullable=False)
+    media_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    content_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    content_value: Mapped[str] = mapped_column(String(16), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    local_path: Mapped[str] = mapped_column(Text, nullable=False)
+    remote_path: Mapped[str] = mapped_column(Text, nullable=False)
+    source_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    upload_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    encoded: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    # How the upload was encoded: encoder, crf, the VMAF/XPSNR a CRF search
+    # measured, predicted and real size, or why the original went up instead.
+    encode_info: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, server_default="pending")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMPTZ, nullable=False, server_default=func.now(), onupdate=utcnow
+    )
+
+
 _merged_metadata_lock = Lock()
 
 

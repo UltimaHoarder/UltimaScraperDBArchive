@@ -72,6 +72,10 @@ from ultima_scraper_db_archive.databases.ultima_archive.schemas.templates.postgr
     TaskMediaEvidenceModel,
     TaskMediaPlanModel,
     TaskMediaSelectionModel,
+    UploadAccountModel,
+    UploadFileModel,
+    UploadJobModel,
+    UploadPartModel,
 )
 
 if TYPE_CHECKING:
@@ -96,6 +100,10 @@ __all__ = [
     "ProxyGeolocationModel",
     "SearchLoadoutModel",
     "SettingsModel",
+    "UploadAccountModel",
+    "UploadFileModel",
+    "UploadJobModel",
+    "UploadPartModel",
     "bootstrap_from_env",
     "get_env_path",
     "get_global_engine",
