@@ -958,6 +958,33 @@ class FilePathModel(SiteTemplate):
     media: Mapped[MediaModel] = relationship(back_populates="filepaths")
 
 
+class FileCheckModel(SiteTemplate):
+    """What the last structure check of a downloaded video found.
+
+    It holds for as long as the file keeps the size and modified time it had.
+    """
+
+    __tablename__ = "file_checks"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ok', 'damaged', 'unknown')", name="ck_file_checks_status"
+        ),
+    )
+
+    filepath_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("filepaths.id", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    )
+    status: Mapped[str] = mapped_column(String(16))
+    size: Mapped[int] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger)
+    #: Where in the video the damage starts, when that is known.
+    damaged_at_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    checked_at: Mapped[datetime] = mapped_column(TIMESTAMPTZ, server_default=func.now())
+
+
 class RemoteURLModel(SiteTemplate):
     """Remote URLs with upload/download tracking."""
 
