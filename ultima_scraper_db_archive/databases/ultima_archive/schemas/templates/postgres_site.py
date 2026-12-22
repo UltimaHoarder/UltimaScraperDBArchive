@@ -600,6 +600,8 @@ class MediaUrlModel(SiteTemplate):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE")
     )
     url: Mapped[str] = mapped_column(Text)
+    # The site's own thumbnail, signed for the same account as ``url``.
+    thumbnail_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMPTZ, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMPTZ, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMPTZ, server_default=func.now())
