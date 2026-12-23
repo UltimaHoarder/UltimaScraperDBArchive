@@ -284,10 +284,15 @@ class UserInfoModel(SiteTemplate):
     __tablename__ = "user_infos"
     __table_args__ = (
         UniqueConstraint("user_id", name="uq_user_infos_user_id"),
-        # Almost every profile is free and never downloaded, and the
+        # Almost every profile is free, without posts and never downloaded, and the
         # demographic/flag columns are almost always NULL or false: index only
         # the rows a filter can select.
         Index("idx_user_infos_price_paid", "price", postgresql_where=text("price > 0")),
+        Index(
+            "idx_user_infos_post_count_present",
+            "post_count",
+            postgresql_where=text("post_count > 0"),
+        ),
         Index(
             "idx_user_infos_paid_video_cover",
             "price",
