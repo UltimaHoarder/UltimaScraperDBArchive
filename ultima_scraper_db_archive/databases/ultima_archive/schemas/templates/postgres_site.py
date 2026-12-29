@@ -293,6 +293,12 @@ class UserInfoModel(SiteTemplate):
             "post_count",
             postgresql_where=text("post_count > 0"),
         ),
+        # The few profiles that count media but no posts.
+        Index(
+            "idx_user_infos_media_without_posts",
+            "user_id",
+            postgresql_where=text("post_count <= 0 AND (video_count > 0 OR image_count > 0)"),
+        ),
         Index(
             "idx_user_infos_paid_video_cover",
             "price",
